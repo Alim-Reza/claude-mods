@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# ghostty-tab — used as Ghostty's `command`.
+# If a one-shot command was queued by `ghostty-tab-open` (in the last 15s),
+# run it in this tab first; then fall through to a normal bash.
+q="${XDG_RUNTIME_DIR:-/tmp}/ghostty-tab"
+if [ -f "$q/pending" ] && mv "$q/pending" "$q/claimed.$$" 2>/dev/null; then
+  if [ $(( $(date +%s) - $(stat -c %Y "$q/claimed.$$") )) -le 15 ]; then
+    . "$q/claimed.$$"
+  fi
+  rm -f "$q/claimed.$$"
+fi
+exec /bin/bash "$@"

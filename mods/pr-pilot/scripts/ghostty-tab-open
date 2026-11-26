@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# ghostty-tab-open [-C dir] [-t title] [--] command [args...]
+# Opens a new tab in an existing Ghostty window and runs the command there.
+set -euo pipefail
+dir="$PWD"; title=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -C) dir="$2"; shift 2 ;;
+    -t) title="$2"; shift 2 ;;
+    --) shift; break ;;
+    *) break ;;
+  esac
+done
+[ $# -gt 0 ] || { echo "usage: ghostty-tab-open [-C dir] [-t title] -- command [args...]" >&2; exit 2; }
+q="${XDG_RUNTIME_DIR:-/tmp}/ghostty-tab"
+mkdir -p -m 700 "$q"
+tmp=$(mktemp "$q/.pending.XXXXXX")
+{
+  printf 'cd %q || true\n' "$dir"
+  [ -n "$title" ] && printf 'printf %q %q\n' '\033]2;%s\007' "$title"
+  printf '%q ' "$@"; echo
+} > "$tmp"
+mv "$tmp" "$q/pending"
+dest=com.mitchellh.ghostty
+win="${GHOSTTY_TAB_WINDOW:-$(gdbus introspect --session --dest $dest --object-path /com/mitchellh/ghostty --recurse 2>/dev/null \
+  | grep -oE '/com/mitchellh/ghostty/window/[0-9]+' | sort -t/ -k6 -n | head -1 || true)}"
+if [ -n "$win" ]; then
+  gdbus call --session --dest $dest --object-path "$win" --method org.gtk.Actions.Activate new-tab '[]' '{}' >/dev/null
+else
+  setsid ghostty >/dev/null 2>&1 &   # no window open: start Ghostty; its first tab picks up the command
+fi

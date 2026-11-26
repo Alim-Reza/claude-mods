@@ -1,0 +1,14 @@
+{
+  "name": "claude-mods",
+  "description": "Alim-Reza's mods for Claude Code",
+  "owner": {
+    "name": "Alim-Reza"
+  },
+  "plugins": [
+    {
+      "name": "pr-pilot",
+      "source": "./mods/pr-pilot",
+      "description": "A pane listing your open GitHub pull requests, with a button that opens Claude on one in a new Ghostty tab"
+    }
+  ]
+}
