@@ -9,6 +9,8 @@ export type Pr = {
   updatedAt: string
   reviewDecision: string | null
   unresolved: number
+  /** unresolved threads where I'm not the last commenter */
+  unreplied: number
 }
 
 export type FetchStatus = {

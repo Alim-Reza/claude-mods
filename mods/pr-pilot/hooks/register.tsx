@@ -6,7 +6,7 @@ import type { FetchStatus, PilotView, Pr } from '../types'
 const PANE = 'pr-pilot'
 const TITLE = 'Pull requests'
 
-const prs = atom({ plugin: 'pr-pilot', key: 'prs' } as const, [], { shape: 'prs-2' })
+const prs = atom({ plugin: 'pr-pilot', key: 'prs' } as const, [], { shape: 'prs-3' })
 const status = atom({ plugin: 'pr-pilot', key: 'status' } as const, { isLoading: false } as FetchStatus)
 const view = atom({ plugin: 'pr-pilot', key: 'view' } as const, 'list' as PilotView)
 const draft = atom({ plugin: 'pr-pilot', key: 'draft' } as const, '')
@@ -87,12 +87,13 @@ function jiraKey(text: string): string | undefined {
 }
 
 const PR_QUERY = `query($q: String!) {
+  viewer { login }
   search(query: $q, type: ISSUE, first: 100) {
     nodes {
       ... on PullRequest {
         number title url isDraft updatedAt headRefName reviewDecision
         repository { name nameWithOwner }
-        reviewThreads(first: 100) { nodes { isResolved } }
+        reviewThreads(first: 100) { nodes { isResolved comments(last: 1) { nodes { author { login } } } } }
       }
     }
   }
@@ -102,7 +103,16 @@ type PrNode = {
   number?: number; title: string; url: string; isDraft: boolean; updatedAt: string
   headRefName: string; reviewDecision: string | null
   repository: { name: string; nameWithOwner: string }
-  reviewThreads: { nodes: { isResolved: boolean }[] }
+  reviewThreads: { nodes: ReviewThread[] }
+}
+
+type ReviewThread = { isResolved: boolean; comments: { nodes: { author: { login: string } | null }[] } }
+
+/** Unresolved threads, and those among them where someone other than me spoke last. */
+function threadCounts(threads: ReviewThread[], me: string): { unresolved: number; unreplied: number } {
+  const open = threads.filter(t => !t.isResolved)
+  const unreplied = open.filter(t => t.comments.nodes.at(-1)?.author?.login !== me).length
+  return { unresolved: open.length, unreplied }
 }
 
 async function refresh($: EngineInterface): Promise<void> {
@@ -118,8 +128,9 @@ async function refresh($: EngineInterface): Promise<void> {
       { timeoutMs: 60_000 },
     )
     if (exitCode !== 0) throw new Error(stderr.trim() || `gh exited with ${exitCode}`)
-    const body = JSON.parse(stdout) as { data?: { search: { nodes: PrNode[] } }; errors?: { message: string }[] }
+    const body = JSON.parse(stdout) as { data?: { viewer: { login: string }; search: { nodes: PrNode[] } }; errors?: { message: string }[] }
     if (!body.data) throw new Error(body.errors?.map(x => x.message).join('\n') ?? 'GitHub returned no data')
+    const me = body.data.viewer.login
     const list: Pr[] = body.data.search.nodes
       .filter(r => r.number !== undefined)
       .filter(r => cfg.prs.include_drafts || !r.isDraft)
@@ -128,7 +139,7 @@ async function refresh($: EngineInterface): Promise<void> {
         repo: r.repository.nameWithOwner, repoName: r.repository.name, number: r.number ?? 0,
         title: r.title, url: r.url, branch: r.headRefName, isDraft: r.isDraft, updatedAt: r.updatedAt,
         reviewDecision: r.reviewDecision,
-        unresolved: r.reviewThreads.nodes.filter(t => !t.isResolved).length,
+        ...threadCounts(r.reviewThreads.nodes, me),
       }))
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     await update($, prs, () => list)
@@ -144,8 +155,9 @@ async function alertUnresolved($: EngineInterface): Promise<void> {
   const open = (await read($, prs)).filter(p => p.unresolved > 0)
   if (open.length === 0) return
   const total = open.reduce((n, p) => n + p.unresolved, 0)
-  const list = open.map(p => `${p.branch} (${p.unresolved})`).join(', ')
-  $.ui.toast(`${total} unresolved review comments on ${open.length} PRs: ${list}`)
+  const unreplied = open.reduce((n, p) => n + p.unreplied, 0)
+  const list = open.map(p => `${p.branch} (${p.unresolved}/${p.unreplied})`).join(', ')
+  $.ui.toast(`${total} open, ${unreplied} new review threads on ${open.length} PRs: ${list}`)
 }
 
 // ---------- launching ----------
@@ -324,7 +336,11 @@ export const register: Register = on => {
               <Text wrap="truncate-end">{pr.title}</Text>
               <Text wrap="truncate-end">
                 {pr.unresolved > 0
-                  ? <Text color={pr.unresolved >= 10 ? 'error' : 'warning'}>{pr.unresolved} unresolved</Text>
+                  ? <Text>
+                      <Text color="warning">{pr.unresolved} open</Text>
+                      <Text dimColor> · </Text>
+                      <Text color={pr.unreplied > 0 ? 'error' : 'success'}>{pr.unreplied} new</Text>
+                    </Text>
                   : <Text color="success">no open threads</Text>}
                 <Text dimColor> · {pr.repoName}</Text>
               </Text>
