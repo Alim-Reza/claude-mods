@@ -9,6 +9,11 @@
       "name": "pr-pilot",
       "source": "./mods/pr-pilot",
       "description": "A pane listing your open GitHub pull requests, with a button that opens Claude on one in a new Ghostty tab"
+    },
+    {
+      "name": "prompt-rail",
+      "source": "./mods/prompt-rail",
+      "description": "A rail of numbered dashes, one per prompt you typed; click one to scroll the transcript back to it"
     }
   ]
 }

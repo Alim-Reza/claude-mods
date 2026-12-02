@@ -10,6 +10,7 @@ This repository is also a plugin marketplace, so each mod installs with one line
 | Mod | What it does |
 | --- | --- |
 | [pr-pilot](mods/pr-pilot) | A pane listing your open GitHub pull requests: branch, review state (● red / green / yellow), unresolved review threads, age. **Review & plan** opens a new Ghostty tab titled with the branch, in that PR's folder, running `claude` with an editable prompt that checks out the branch, reads the reviews and plans the fixes. Hourly toast for PRs with unresolved comments. |
+| [prompt-rail](mods/prompt-rail) | A pane with one numbered row per prompt you typed in the session; click one to scroll the transcript back to that prompt. Opens by itself, no setup. |
 
 See [ROADMAP.md](ROADMAP.md) for what's coming next.
 
@@ -19,6 +20,7 @@ At the prompt of a Claude Code terminal session:
 
 ```
 /plugin install pr-pilot --marketplace Alim-Reza/claude-mods
+/plugin install prompt-rail --marketplace Alim-Reza/claude-mods
 ```
 
 Answer `y` to add the marketplace, then pick a scope (user scope = every session).
