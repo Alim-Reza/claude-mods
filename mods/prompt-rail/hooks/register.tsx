@@ -20,8 +20,16 @@ function isPersonPrompt(m: SessionMessage): boolean {
   )
 }
 
-function openRail($: Engine) {
-  return $.ui.open({ id: PANE, title: 'Prompts', columns: 28 })
+function openRail($: Engine, focus = false) {
+  return $.ui.open(
+    focus
+      ? { id: PANE, title: 'Prompts', columns: 28, focus: true }
+      : { id: PANE, title: 'Prompts', columns: 28 },
+  )
+}
+
+function jumpTo($: Engine, id: string) {
+  return $.ui.scroll({ to: { requestId: id }, block: 'start' })
 }
 
 async function refresh($: Engine, last: number) {
@@ -58,6 +66,37 @@ export const register: Register = on => {
     return result
   })
 
+  // alt+p at the prompt (taking it from Claude Code's model picker; /model
+  // still opens that): show the rail, give it the keys and put the
+  // ring on the newest prompt. Arrows then walk the rows (the transcript
+  // follows), Enter jumps too, and Esc hands the keys back to the prompt.
+  on('ui.key', { component: 'Prompt' }, async ($, e, next) => {
+    if (!(e.meta && !e.ctrl && !e.shift && e.key === 'p')) return next(e)
+    await refresh($, 4096)
+    await openRail($, true)
+    const list = await read($, prompts)
+    const newest = list.at(-1)
+    if (newest !== undefined) {
+      const focused = await $.ui.focus({ requestId: PANE, key: newest.id })
+      if (focused.deny !== undefined) {
+        $.ui.toast('Prompt rail: clear the prompt box first to move into the rail')
+      }
+    }
+
+    return {}
+  })
+
+  // The ring moving onto a row by the person's arrows scrolls the transcript
+  // to that prompt.
+  on('ui.focus', { requestId: PANE }, async ($, e, next) => {
+    const result = await next(e)
+    if (e.origin.kind === 'person' && e.element !== undefined) {
+      void jumpTo($, e.element).catch(() => undefined)
+    }
+
+    return result
+  })
+
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
     if (e.agentId === undefined) void refresh($, 200).catch(() => undefined)
@@ -78,7 +117,7 @@ export const register: Register = on => {
             key={p.id}
             plain
             onPress={async () => {
-              const moved = await $.ui.scroll({ to: { requestId: p.id }, block: 'start' })
+              const moved = await jumpTo($, p.id)
               if ('deny' in moved && moved.deny) {
                 $.ui.toast(`Can't jump to #${i + 1}: ${moved.deny}`)
               }

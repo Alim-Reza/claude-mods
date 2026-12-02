@@ -263,6 +263,23 @@ export const register: Register = on => {
     return { text: 'Pull requests pane opened.' }
   })
 
+  // alt+r at the prompt: show the pane and give it the keys, the ring on the
+  // first PR's Review & plan (Refresh when there is none). Arrows / Tab walk
+  // the buttons, Enter presses, Esc hands the keys back to the prompt.
+  on('ui.key', { component: 'Prompt' }, async ($, e, next) => {
+    if (!(e.meta && !e.ctrl && !e.shift && e.key === 'r')) return next(e)
+    await $.ui.open({ id: PANE, title: TITLE, focus: true })
+    const first = (await read($, prs))[0]
+    const key = (await read($, view)) !== 'list'
+      ? 'back'
+      : first !== undefined ? `launch-${first.repo}-${first.number}` : 'refresh'
+    const focused = await $.ui.focus({ requestId: PANE, key })
+    if (focused.deny !== undefined) {
+      $.ui.toast('PR pilot: clear the prompt box first to move into the pane')
+    }
+    return {}
+  })
+
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const { Box, Text, Button, Input } = $.ui.resolve(e)
     const mode = await read($, view)

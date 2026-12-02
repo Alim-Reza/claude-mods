@@ -39,6 +39,7 @@ Tabs you open yourself behave as before; a queued command is only picked up for 
 ## Use
 
 - The pane opens when a session starts; `/prs` reopens it and refreshes.
+- **alt+r** at the prompt opens the pane and moves into it, on the first PR's **Review & plan**: arrows / Tab walk the buttons, Enter presses, Esc goes back to the prompt box (which has to be empty to move in).
 - **Review & plan** opens the PR in a new tab of your oldest Ghostty window, titled with the branch name.
 - Each PR shows its review decision, unresolved review threads, and how many of those are unreplied (someone other than you commented last); every `unresolved_alert_minutes` (default 60, 0 turns it off) a toast lists the PRs that still have some.
 - **Edit prompt** opens the template editor. Variables: `{{repo}}`, `{{repo_name}}`, `{{number}}`,
